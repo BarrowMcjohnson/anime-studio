@@ -147,15 +147,15 @@ function hairWeights(scan, p) {
 
 /* ---------------- assemble parts → skinned meshes ---------------- */
 const SHADE = (c) => c.clone().multiplyScalar(0.62);
-export function makeMaterials({ color = '#cccccc', role = 'main', pattern = 'plain', accent = '#ffffff', gradient = null, opacity = 1, vertexColors = false, emissive = null, outline = '#1b1722', outlineWidth = 0.0014, side = THREE.DoubleSide }) {
+export function makeMaterials({ color = '#cccccc', role = 'main', pattern = 'plain', accent = '#ffffff', gradient = null, strands = false, ring = false, fabric = null, opacity = 1, vertexColors = false, emissive = null, outline = '#1b1722', outlineWidth = 0.0014, side = THREE.DoubleSide }) {
   const col = new THREE.Color(color);
   const mk = (isOutline) => new MToonMaterial({
     color: vertexColors || gradient ? new THREE.Color(1, 1, 1) : col.clone(), shadeColorFactor: vertexColors ? new THREE.Color(0.62, 0.62, 0.66) : gradient ? new THREE.Color(0.66, 0.64, 0.7) : SHADE(col),
     shadingToonyFactor: 0.88, shadingShiftFactor: -0.12, giEqualizationFactor: 0.9,
     outlineWidthMode: MToonMaterialOutlineWidthMode.WorldCoordinates, outlineWidthFactor: isOutline ? outlineWidth : 0, outlineColorFactor: new THREE.Color(outline), outlineLightingMixFactor: 0.5,
     isOutline, side: isOutline ? THREE.BackSide : side, transparent: opacity < 1, opacity, vertexColors, emissive: emissive ? new THREE.Color(emissive) : undefined,
-    shadeMultiplyTexture: gradient ? gradientTexture(gradient[0], gradient[1]) : undefined,
-    map: gradient ? gradientTexture(gradient[0], gradient[1]) : pattern !== 'plain' && role === 'main' ? patternTexture(pattern, color, accent) : undefined,
+    shadeMultiplyTexture: fabric && !gradient && pattern === 'plain' ? fabricTexture(fabric) : gradient ? (strands ? hairTexture(gradient[0], gradient[1], ring) : gradientTexture(gradient[0], gradient[1])) : undefined,
+    map: fabric && !gradient && pattern === 'plain' ? fabricTexture(fabric) : gradient ? (strands ? hairTexture(gradient[0], gradient[1], ring) : gradientTexture(gradient[0], gradient[1])) : pattern !== 'plain' && role === 'main' ? patternTexture(pattern, color, accent) : undefined,
   });
   if (pattern !== 'plain' && role === 'main') { /* tint handled by texture */ }
   return outlineWidth > 0 ? [mk(false), mk(true)] : [mk(false)];
@@ -168,6 +168,50 @@ export function gradientTexture(root, tip) {
   const gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, root); gr.addColorStop(0.35, root); gr.addColorStop(0.95, tip); gr.addColorStop(1, tip);
   g.fillStyle = gr; g.fillRect(0, 0, 4, 128);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  patCache.set(key, t); return t;
+}
+/** Anime hair: root→tip colour (ombré aware), fine vertical strand streaks that fade at the tips, and (cap only) the glossy "angel ring". */
+export function hairTexture(root, tip, ring = false) {
+  const key = 'h' + root + tip + (ring ? 'r' : ''); if (patCache.has(key)) return patCache.get(key);
+  const W = 256, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, root); gr.addColorStop(0.35, root); gr.addColorStop(0.95, tip); gr.addColorStop(1, tip);
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  let seed = 12345; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let x = 0; x < W;) {           // streaks: wrap-safe because we also draw them shifted by -W
+    const w = 2 + rnd() * 7, dark = rnd() < 0.55, a = 0.07 + rnd() * 0.15, len = 0.55 + rnd() * 0.45;
+    const lg = g.createLinearGradient(0, 0, 0, H * len); const col = dark ? '0,0,0' : '255,255,255';
+    lg.addColorStop(0, `rgba(${col},${a})`); lg.addColorStop(0.85, `rgba(${col},${a * 0.8})`); lg.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = lg; g.fillRect(x, 0, w, H * len); x += w + rnd() * 5;
+  }
+  if (ring) {                           // glossy band across the crown
+    const hl = g.createLinearGradient(0, H * 0.14, 0, H * 0.46); hl.addColorStop(0, 'rgba(255,255,255,0)'); hl.addColorStop(0.5, 'rgba(255,255,255,0.42)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = hl; g.fillRect(0, 0, W, H);
+    const sh = g.createLinearGradient(0, H * 0.55, 0, H * 0.95); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.22)'); g.fillStyle = sh; g.fillRect(0, 0, W, H);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4;
+  patCache.set(key, t); return t;
+}
+/** Fine fabric detail (greyscale, multiplies the garment colour): knit, denim twill, leather grain, cotton weave, satin. Tiles ~2 cm on the body. */
+export function fabricTexture(kind) {
+  const key = 'f' + kind; if (patCache.has(key)) return patCache.get(key);
+  const S = 64, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, S, S);
+  let seed = 777; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const line = (x0, y0, x1, y1, a, w = 1.4, col = '0,0,0') => { g.strokeStyle = `rgba(${col},${a})`; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+  if (kind === 'knit') {               // columns of little V stitches
+    for (let x = 0; x < S; x += 8) for (let y = 0; y < S; y += 8) { line(x, y, x + 4, y + 7, 0.22); line(x + 8, y, x + 4, y + 7, 0.22); line(x + 1, y + 1, x + 4, y + 5, 0.14, 1.2, '255,255,255'); }
+  } else if (kind === 'denim') {       // diagonal twill + speckle
+    for (let i = -S; i < S * 2; i += 4) line(i, 0, i + S, S, 0.16, 1.6);
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '0,0,0'},${0.05 + rnd() * 0.08})`; g.fillRect(rnd() * S, rnd() * S, 1, 1); }
+  } else if (kind === 'leather') {     // pebbled grain
+    for (let i = 0; i < 90; i++) { const x = rnd() * S, y = rnd() * S, r = 2 + rnd() * 3; g.fillStyle = 'rgba(0,0,0,0.09)'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 1; g.beginPath(); g.arc(x - 0.6, y - 0.6, r, 3.4, 5.2); g.stroke(); }
+  } else if (kind === 'satin') {
+    for (let y = 0; y < S; y += 2) line(0, y, S, y, 0.035, 1);
+  } else {                              // cotton / poplin weave
+    for (let i = 0; i < S; i += 3) { line(i, 0, i, S, 0.10, 1.1); line(0, i, S, i, 0.10, 1.1); }
+    for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(0,0,0,${0.03 + rnd() * 0.04})`; g.fillRect(rnd() * S, rnd() * S, 1, 1); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
   patCache.set(key, t); return t;
 }
 export function patternTexture(kind, base, accent) {
@@ -192,7 +236,7 @@ export function patternTexture(kind, base, accent) {
 export function assemble(scan, parts, colors, style = {}) {
   const group = new THREE.Group(); group.name = 'garment';
   const byRole = new Map();
-  for (const p of parts) { if (!p || !p.idx.length) continue; const key = p.role + (p.col ? ':vc' : '') + (p.opts?.opacity ? ':' + p.opts.opacity : '') + (p.opts?.emissive ? ':em' : '') + (p.opts?.gradient ? ':g' + p.opts.gradient : ''); (byRole.get(key) || byRole.set(key, []).get(key)).push(p); }
+  for (const p of parts) { if (!p || !p.idx.length) continue; const key = p.role + (p.col ? ':vc' : '') + (p.opts?.opacity ? ':' + p.opts.opacity : '') + (p.opts?.emissive ? ':em' : '') + (p.opts?.gradient ? ':g' + p.opts.gradient : '') + (p.opts?.ring ? ':r' : ''); (byRole.get(key) || byRole.set(key, []).get(key)).push(p); }
   const tmp = V3();
   for (const [key, list] of byRole) {
     const role = list[0].role; const hasCol = !!list[0].col;
@@ -205,7 +249,7 @@ export function assemble(scan, parts, colors, style = {}) {
       for (let i = 0; i < n; i++) {
         tmp.set(p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]);
         const l = tmp.clone().applyMatrix4(scan.Minv); pos.push(l.x, l.y, l.z);
-        uv.push(p.uv[i * 2] * sc * (style.uvU || 1), p.uv[i * 2 + 1] * sc * (style.uvV || 1));
+        const fs = style.fabric ? 14 : 1; uv.push(p.uv[i * 2] * sc * (style.uvU || 1) * fs, p.uv[i * 2 + 1] * sc * (style.uvV || 1) * fs);
         if (hasCol) col.push(p.col[i * 3], p.col[i * 3 + 1], p.col[i * 3 + 2]);
         let wb;
         if (fixed) wb = fixed;
@@ -224,7 +268,7 @@ export function assemble(scan, parts, colors, style = {}) {
     g.setIndex(idx); g.computeVertexNormals();
     const colHex = role === 'accent' ? colors.accent : role === 'dark' ? colors.dark || '#1b1a22' : colors.main;
     const op = list[0].opts?.opacity ?? style.opacity ?? 1;
-    const mats = makeMaterials({ color: colHex, role, pattern: role === 'main' ? style.pattern || 'plain' : 'plain', accent: colors.accent, opacity: op, vertexColors: hasCol, gradient: list[0].opts?.gradient ? [colHex, list[0].opts.gradient] : null, emissive: list[0].opts?.emissive ? colHex : null, outlineWidth: style.outlineWidth ?? 0.0014 });
+    const mats = makeMaterials({ color: colHex, role, pattern: role === 'main' ? style.pattern || 'plain' : 'plain', accent: colors.accent, opacity: op, vertexColors: hasCol, gradient: list[0].opts?.gradient ? [colHex, list[0].opts.gradient] : style.strands && role === 'main' ? [colHex, colHex] : null, strands: !!style.strands && role === 'main', fabric: style.fabric && role !== 'dark' && !list[0].opts?.opacity ? style.fabric : null, ring: !!list[0].opts?.ring, emissive: list[0].opts?.emissive ? colHex : null, outlineWidth: style.outlineWidth ?? 0.0014 });
     if (mats.length > 1) { g.clearGroups(); g.addGroup(0, idx.length, 0); g.addGroup(0, idx.length, 1); }
     const mesh = new THREE.SkinnedMesh(g, mats.length > 1 ? mats : mats[0]);
     mesh.frustumCulled = false; mesh.castShadow = true; mesh.name = 'garment-' + role;

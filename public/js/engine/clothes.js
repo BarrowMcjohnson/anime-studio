@@ -148,14 +148,34 @@ function collar(scan, yTop, base, role) {
 }
 function sailorCollar(scan, yTop, base) {
   const d = scan.dims; const parts = [];
-  // wide flat collar over the shoulders: a loft that follows the torso 'cape' from neck to upper chest
-  const rings = torsoRings(scan, yTop + 0.006, d.chestY - 0.015, 6, (y) => base + 0.008 + 0.01 * (1 - (y - (d.chestY - 0.015)) / (yTop - d.chestY + 0.02)));
-  // cut front V: skip columns near front
-  const part = loftRings(rings, { role: 'accent', skipCols: (j, i) => { const a = (j / N) * TAU; const front = a < 0.7 || a > TAU - 0.7; return front && i > 0 && (a < 0.5 - i * 0.07 || a > TAU - 0.5 + i * 0.07); } });
-  parts.push(part);
-  const fb = frontBackZ(scan, d.chestY - 0.01);
-  parts.push(...bowAt(scan, d.chestY - 0.03, base + 0.012, 0.035, 'main'));
-  parts.push(ellipsoid(V3(0, d.chestY - 0.065, fb.front + base + 0.01), V3(0.012, 0.045, 0.006), { role: 'main', seg: 8, rings: 6 }));
+  /* A proper sailor collar: for every column round the neck the strip runs from the neckline (a V in front) down to
+     an outer edge that is long at the back (the square flap), medium over the shoulders and thin in front.
+     Heights are sampled from the body hull so it lies flat on the shoulders on any body shape. */
+  const yHi = yTop + 0.012, yLo = yTop - 0.30, ROWS = 40;
+  const ss = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  const dense = torsoRings(scan, yHi, yLo, ROWS, (y) => base + 0.013 + 0.03 * ss(yTop + 0.01, yTop - 0.09, y));
+  if (dense.length < 4) return parts;
+  const R = dense.length;
+  const T = 8, rings = [];
+  for (let t = 0; t < T; t++) rings.push([]);
+  for (let j = 0; j < dense[0].length; j++) {
+    const ang = (j / dense[0].length) * TAU, af = Math.min(ang, TAU - ang);               // 0 = front, PI = back
+    const top = yTop + 0.006 - 0.095 * Math.max(0, 1 - af / 0.5);                           // V neckline
+    const wid = 0.026 + 0.045 * ss(0.15, 1.2, af) + 0.06 * ss(1.9, 2.9, af);                                          // strip width
+    for (let t = 0; t < T; t++) {
+      const y = top - (t / (T - 1)) * wid;
+      const k = Math.min(R - 1.001, Math.max(0, ((yHi - y) / (yHi - yLo)) * (R - 1))), k0 = Math.floor(k), f = k - k0;
+      const p = dense[k0][j].clone().lerp(dense[k0 + 1][j], f); p.y = y;
+      // lift the outer edge a little so the collar rolls over the shoulder instead of sinking into the sleeve
+      const dir = V3(p.x, 0, p.z); if (dir.lengthSq() > 1e-8) { dir.normalize(); p.addScaledVector(dir, 0.0045 * (t / (T - 1))); }
+      rings[t].push(p);
+    }
+  }
+  parts.push(loftRings(rings, { role: 'accent', uvU: 3, uvV: 1 }));
+  const fb = frontBackZ(scan, yTop - 0.09);
+  // little scarf knot where the V ends, with two short tails
+  parts.push(...bowAt(scan, yTop - 0.095, base + 0.002, 0.03, 'main'));
+  parts.push(ellipsoid(V3(0, yTop - 0.135, fb.front + base + 0.01), V3(0.011, 0.04, 0.006), { role: 'main', seg: 8, rings: 6 }));
   return parts;
 }
 function bowAt(scan, y, base, size, role) {

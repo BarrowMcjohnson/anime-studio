@@ -114,7 +114,7 @@ export function buildHair(scan, style, o = {}) {
     }
     rings.push(ring);
   }
-  parts.push(loftRings(rings, { role: 'main', wmode: 'hair', uvU: 2, uvV: 2, colorFn: null }));
+  parts.push(loftRings(rings, { role: 'main', wmode: 'hair', uvU: 3, uvV: 1, colorFn: null, opts: { ring: true, ...(gopt || {}) } }));
   // fringe tips: a second thinner layer on the front for a layered look
   if (sp.bangs && sp.bangs !== 'hairline' && bangs !== 'none') {
     const r2 = [];
@@ -129,7 +129,7 @@ export function buildHair(scan, style, o = {}) {
       }
       r2.push(ring);
     }
-    parts.push(loftRings(r2, { role: 'main', wmode: 'hair', uvU: 2, uvV: 1, skipCols: (j) => { const a = ((j + 0.5) / N) * TAU, af = Math.abs(((a + Math.PI) % TAU) - Math.PI); return af > 0.6; } }));
+    parts.push(loftRings(r2, { role: 'main', wmode: 'hair', uvU: 3, uvV: 1, opts: gopt, skipCols: (j) => { const a = ((j + 0.5) / N) * TAU, af = Math.abs(((a + Math.PI) % TAU) - Math.PI); return af > 0.6; } }));
   }
 
   /* ---------- hanging back mass ---------- */
@@ -138,9 +138,11 @@ export function buildHair(scan, style, o = {}) {
     const yEnd = sp.mass.end === 'jaw' ? endY : lerp(d.neckY + 0.03, endY, lenMul > 1 ? 1 + (lenMul - 1) * 0.5 : lenMul);
     const yStart = backY + 0.03; const nL = 16; const rg = [];
     for (let i = 0; i < nL; i++) {
-      const t = i / (nL - 1), y = lerp(yStart, yEnd, t), ring = [];
-      const hb = y < d.neckY + 0.03 ? bodyHull(scan, y) : null;
+      const t = i / (nL - 1), ring = []; const yBase = lerp(yStart, yEnd, t);
+      const hb = yBase < d.neckY + 0.03 ? bodyHull(scan, yBase) : null;
       for (let j = 0; j < N; j++) {
+        const ph = j * 0.5 + 0.17 * Math.sin(j * 1.7), tooth = 1 - Math.abs(2 * (ph - Math.floor(ph)) - 1);             // pointed locks along the hem
+        const y = lerp(yStart, yEnd - (sp.mass.end === 'jaw' ? 0.02 : 0.055) * tooth, t);
         const a = (j / N) * TAU; const hh = hs(Math.max(F.eyeY - 0.06, Math.min(y, F.eyeY)), j);
         let r = hh.r + off + 0.006 + 0.03 * smooth(F.napeY + 0.08, F.napeY - 0.02, y), cx = hh.cx, cz = hh.cz;
         if (hb) { const k = smooth(d.neckY + 0.03, d.neckY - 0.1, y); r = lerp(r, hb.r[j] + 0.05 + 0.09 * clamp01((d.chestY - y) / 0.45) + 0.012 * t, k); cx = lerp(cx, hb.cx, k); cz = lerp(cz, hb.cz, k); }
@@ -157,14 +159,14 @@ export function buildHair(scan, style, o = {}) {
   const lockLen = sp.locks ? (sp.locks === 'long' ? d.chestY - 0.06 : d.neckY - 0.1) : (bangs === 'long_sides' ? eyeY - 0.17 : null);
   if (lockLen) for (const s of [1, -1]) {
     const path = [];
-    for (let i = 0; i < 9; i++) {
-      const t = i / 8, y = lerp(eyeY + 0.035, lockLen, t);
+    for (let i = 0; i < 15; i++) {
+      const t = i / 14, y = lerp(eyeY + 0.035, lockLen, t);
       const hb = y < d.neckY + 0.02 ? bodyHull(scan, y) : null; const hh = hs(Math.max(F.eyeY - 0.06, Math.min(y, F.eyeY)), Math.round(N / 4 * (s > 0 ? 1 : 3)) % N);
       let x = s * (F.halfW + off + 0.012 + 0.006 * t), z = hh.cz + 0.045;
-      if (hb) { const k = smooth(d.neckY + 0.02, d.neckY - 0.08, y); x = lerp(x, s * Math.max(Math.abs(x), 0.06 + 0.4 * (hb.maxX - hb.minX) / 2 * 0.0 + 0.085), k); z = lerp(z, hb.cz + hb.r[0] * 0.7 + 0.02, k); }
+      if (hb) { const k = smooth(d.neckY + 0.05, d.neckY - 0.16, y); x = lerp(x, s * Math.max(Math.abs(x), 0.06 + 0.4 * (hb.maxX - hb.minX) / 2 * 0.0 + 0.085), k); z = lerp(z, hb.cz + hb.r[0] * 0.7 + 0.02, k); }
       path.push(V3(x, y, z));
     }
-    parts.push(sweepEllipse(path, (t) => 0.016 * (1 - 0.5 * t * t) + 0.004, 0.012, { N: 8, role: 'main', wmode: 'hair', capEnd: true, up: V3(1, 0, 0), opts: gopt }));
+    parts.push(sweepEllipse(path, (t) => 0.021 * Math.pow(1 - t, 0.55) * (t < 0.1 ? 0.7 + t * 3 : 1) + 0.002, (t) => 0.016 * (1 - 0.6 * t) + 0.002, { N: 10, role: 'main', wmode: 'hair', capEnd: true, up: V3(1, 0, 0), opts: gopt }));
   }
 
   /* ---------- tails / bun / braid / spikes ---------- */
@@ -175,9 +177,16 @@ export function buildHair(scan, style, o = {}) {
     return pts;
   };
   const strand = (start, len, sx, kind) => {
-    const path = tailPath(start, V3(sx, -1, -0.5), len, sx * 0.05);
-    parts.push(sweepEllipse(path, (t) => 0.036 * (1 - 0.15 * t) * (t > 0.85 ? 1 - (t - 0.85) / 0.15 * 0.9 : 1) + 0.004, (t) => 0.03 * (1 - 0.2 * t) + 0.004, { N: 10, role: 'main', wmode: 'hair', capEnd: true, capStart: true, up: V3(1, 0, 0), opts: gopt }));
-    parts.push(sweepEllipse(path.slice(0, 2), 0.02, 0.02, { N: 8, role: 'accent', wmode: 'hair', capEnd: true, up: V3(1, 0, 0) })); // tie
+    // one fat central lock + two thinner side locks of different length, each tapering to a point (reads as hair, not a ribbon)
+    const lock = (dx, dz, l, wid, thick) => {
+      const path = tailPath(start.clone().add(V3(dx, 0, dz)), V3(sx + dx * 4, -1, -0.5), l, sx * 0.05 + dx * 0.6);
+      parts.push(sweepEllipse(path, (t) => wid * (t < 0.12 ? 0.8 + t * 1.7 : 1 - 0.18 * t) * (t > 0.6 ? Math.max(0.04, 1 - (t - 0.6) / 0.4) : 1) + 0.002, (t) => thick * (1 - 0.3 * t) * (t > 0.7 ? Math.max(0.1, 1 - (t - 0.7) / 0.3) : 1) + 0.002, { N: 10, role: 'main', wmode: 'hair', capEnd: true, capStart: true, up: V3(1, 0, 0), opts: gopt }));
+    };
+    lock(0, 0, len, 0.034, 0.031);
+    lock(-0.022, 0.006, len * 0.82, 0.022, 0.022);
+    lock(0.022, 0.006, len * 0.9, 0.022, 0.022);
+    const tie = tailPath(start, V3(sx, -1, -0.5), len, sx * 0.05).slice(0, 2);
+    parts.push(sweepEllipse(tie, 0.024, 0.024, { N: 8, role: 'accent', wmode: 'hair', capEnd: true, up: V3(1, 0, 0) })); // hair tie
   };
   if (sp.tail) {
     const k = sp.tail.kind; const y0 = k === 'high' ? F.eyeY + 0.12 : F.napeY + 0.1;

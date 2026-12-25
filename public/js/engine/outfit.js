@@ -38,6 +38,10 @@ function setKindVisible(kinds, vis) {
   for (const pr of manager.scan.prims) if (kinds.includes(pr.kind)) pr.mesh.visible = vis;
 }
 
+const FABRIC = { hoodie: 'knit', sweater: 'knit', turtleneck: 'knit', cardigan: 'knit', open_hoodie: 'knit', leggings: 'knit', thigh_highs: 'knit', knee_socks: 'knit', ankle_socks: 'knit', tights: 'knit',
+  jeans: 'denim', denim_jacket: 'denim', cargo_pants: 'denim', leather_jacket: 'leather', bomber_jacket: 'satin', boots: 'leather', high_boots: 'leather', loafers: 'leather', blazer: 'cotton', coat: 'cotton' };
+const fabricOf = (slot, it) => (it.pattern && it.pattern !== 'plain') ? null : (FABRIC[it.type] || (slot === 'shoes' ? 'leather' : 'cotton'));
+
 /** Apply outfit state. Items: {type, color?, accent?, fit?, pattern?, length?}; null = leave original; type 'none' = remove. */
 export function applyOutfit(S, extra = {}) {
   const scan = manager.scan; if (!scan) return;
@@ -61,7 +65,7 @@ export function applyOutfit(S, extra = {}) {
     const fn = CLOTHES[slot]; if (!fn) return null;
     const parts = fn(scan, it.type, { fit: it.fit || 'regular', length: it.length });
     if (!parts.length) return null;
-    return assemble(scan, parts, colorsOf(slot, it), { pattern: it.pattern || (slot === 'bottom' && it.type === 'pleated_skirt' ? 'plaid' : 'plain'), renderOrder: slot === 'outer' ? 3 : 0 });
+    return assemble(scan, parts, colorsOf(slot, it), { pattern: it.pattern || (slot === 'bottom' && it.type === 'pleated_skirt' ? 'plaid' : 'plain'), renderOrder: slot === 'outer' ? 3 : 0, fabric: fabricOf(slot, it) });
   });
   build('top', topOn ? eff.top : null);
   build('outer', eff.outer);
@@ -91,7 +95,7 @@ export function applyHair(S) {
     if (!gen) return null;
     const parts = buildHair(scan, style, { color: h.color || '#3a2a22', tip: h.tip || null, length: h.length, bangs: h.bangs || 'straight', volume: h.volume });
     if (!parts.length) return null;
-    return assemble(scan, parts, { main: h.color || '#3a2a22', accent: '#d94f6a', dark: '#1b1a22' }, { renderOrder: 2, outlineWidth: 0.0012 });
+    return assemble(scan, parts, { main: h.color || '#3a2a22', accent: '#d94f6a', dark: '#1b1a22' }, { renderOrder: 2, outlineWidth: 0.0012, strands: true });
   });
 }
 
