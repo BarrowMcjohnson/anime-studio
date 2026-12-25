@@ -1,0 +1,13 @@
+{
+  "name": "anime-studio",
+  "version": "2.0.0",
+  "private": true,
+  "description": "AI-powered 3D anime character studio (PWA) with a secure AI backend",
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node tests/run.mjs"
+  }
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Anime Studio</title>
+<meta name="description" content="AI-powered 3D anime character studio: generate characters, swap real 3D clothing, pose the full skeleton, animate and export.">
+<meta name="theme-color" content="#0b0d11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Anime Studio">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/",
+  "three/examples/jsm/": "./vendor/three/addons/",
+  "@pixiv/three-vrm": "./vendor/three-vrm/three-vrm.module.min.js"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <button class="icon-btn" id="btnMenu" aria-label="Project menu" type="button"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <input id="projName" class="proj-name" value="Untitled" aria-label="Project name" maxlength="60" autocomplete="off" spellcheck="false">
+    <div class="spacer"></div>
+    <button class="icon-btn" id="btnUndo" aria-label="Undo" type="button" disabled><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button class="icon-btn" id="btnRedo" aria-label="Redo" type="button" disabled><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <button class="icon-btn accent" id="btnSnap" aria-label="Snapshot" type="button"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+  </header>
+
+  <main id="stage">
+    <div id="hint">Drag to orbit · pinch to zoom · tap a joint</div>
+    <div class="stage-tools" id="stageTools">
+      <button class="chip tiny" id="tgJoints" type="button" aria-pressed="false">Joints</button>
+      <button class="chip tiny" id="tgRotate" type="button" aria-pressed="false">Drag joint</button>
+      <button class="chip tiny" id="tgFocus" type="button">Focus</button>
+    </div>
+    <div id="loading" hidden><div class="spinner"></div><div id="loadingText">Loading…</div><div class="bar"><i id="loadingBar"></i></div></div>
+    <div id="toast" hidden></div>
+    <div id="selLabel" hidden></div>
+  </main>
+
+  <section id="timeline" hidden></section>
+
+  <section id="sheet" aria-label="Controls">
+    <div class="grabber" id="grabber" role="separator" aria-label="Resize panel"><i></i></div>
+    <nav class="tabs" id="tabs" role="tablist"></nav>
+    <div class="panes" id="panes"></div>
+  </section>
+</div>
+
+<div id="overlay" hidden></div>
+<input id="fileModel" type="file" accept=".vrm,.glb,.gltf,model/gltf-binary" hidden>
+<input id="fileProject" type="file" accept=".json,.astudio,application/json" hidden>
+
+<script type="module" src="js/main.js"></script>
+<noscript>This app needs JavaScript.</noscript>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# One-click deploy on https://render.com (Blueprint). Render gives you a free https:// address.
+services:
+  - type: web
+    name: anime-studio
+    runtime: node
+    plan: free
+    buildCommand: "echo no build needed"
+    startCommand: node server/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false        # you paste your key in the Render dashboard
+      - key: ACCESS_CODE
+        sync: false        # optional password so strangers cannot spend your AI credit
